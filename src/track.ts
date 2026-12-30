@@ -14,9 +14,7 @@ const live = () => location.hostname === site;
 
 let loading: Promise<Turnstile> | undefined;
 
-/** Loads the invisible captcha. Called when a song is opened, so it's ready by the time a moment is picked. */
-export function prepareToCount() {
-  if (!live()) return;
+function load() {
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -24,12 +22,12 @@ export function prepareToCount() {
     script.onerror = reject;
     document.head.append(script);
   });
-  loading.catch(() => {});
+  return loading;
 }
 
 /** A single-use token showing a real browser made this pick. */
 async function getToken() {
-  const turnstile = await loading!;
+  const turnstile = await load();
   const box = document.body.appendChild(document.createElement("div"));
   box.style.position = "fixed";
   let id: string | undefined;
@@ -56,6 +54,19 @@ async function getToken() {
   }
 }
 
+let ready: { token: Promise<string>; since: number } | undefined;
+
+/**
+ * Runs the invisible captcha when a song is opened, so the pick can be sent the moment it's made,
+ * even if they leave right after. Tokens last five minutes, so older ones are replaced.
+ */
+export function prepareToCount() {
+  if (!live() || (ready && Date.now() - ready.since < 240_000)) return;
+  const token = getToken();
+  token.catch(() => {});
+  ready = { token, since: Date.now() };
+}
+
 const sent = new Set<string>();
 
 /** Counts which songs and moments get picked. Nothing about the person is kept. See tracker/. */
@@ -67,7 +78,9 @@ export async function countPick(track: Track, pick: Choice, at: number) {
   const { title, artist } = track;
   try {
     prepareToCount();
-    const token = await getToken();
+    const { token: waiting } = ready!;
+    ready = undefined; // each token works once
+    const token = await waiting;
     navigator.sendBeacon("/pick", JSON.stringify({ token, id: track.id, title, artist, kind: pick.kind, text: pick.text ?? "", at }));
   } catch {
     // Only the count is lost.
