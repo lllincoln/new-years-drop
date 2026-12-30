@@ -1,12 +1,15 @@
 {
   "name": "new-years-drop",
   "private": true,
+  "workspaces": ["tracker"],
   "type": "module",
   "scripts": {
     "dev": "bun --hot server.ts",
     "start": "NODE_ENV=production bun server.ts",
     "build": "bun build.tsx",
     "deploy": "bun run build && cf deploy ./dist",
+    "deploy:tracker": "cd tracker && cf deploy",
+    "picks": "bun picks.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

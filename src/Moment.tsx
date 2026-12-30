@@ -5,6 +5,7 @@ import { loadCover } from "./card";
 import { Cover } from "./Cover";
 import { LineUp, type Choice } from "./LineUp";
 import { digitsToSeconds, duration, formatDigits, toDigits } from "./time";
+import { countPick } from "./track";
 
 type Props = { track: Track; onBack: () => void; onPick: (at: number) => void };
 
@@ -42,6 +43,11 @@ export function Moment({ track, onBack, onPick }: Props) {
 
   const typed = digitsToSeconds(digits);
   const valid = typed > 0 && typed < track.seconds;
+
+  const use = (at: number) => {
+    if (pick) countPick(track, pick, at);
+    onPick(at);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -112,7 +118,7 @@ export function Moment({ track, onBack, onPick }: Props) {
           ))}
         </ul>
       )}
-      {pick && <LineUp track={track} pick={pick} onClose={() => setPick(null)} onUse={onPick} />}
+      {pick && <LineUp track={track} pick={pick} onClose={() => setPick(null)} onUse={use} />}
     </main>
   );
 }

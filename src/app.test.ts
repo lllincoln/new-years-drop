@@ -1,3 +1,4 @@
+import tracker, { readPick } from "../tracker/index";
 import { lookupSong, ownSong } from "./api";
 import { expect, test } from "bun:test";
 import { baseTitle, cleanArtist, cleanTitle, matchLyrics, mergeSongs, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
@@ -170,4 +171,24 @@ test("song pages", () => {
   expect(describe(brightside)).toStartWith("Press play at 11:59:02 PM on New Year’s Eve and the chorus in Mr. Brightside");
   expect(pathFor(brightside, 10)).toBe("/?song=1526194192&at=10");
   expect(pathFor(null, null)).toBe("/");
+});
+
+test("counting picks", async () => {
+  const pick = { id: "dz874915642", title: "Took Her To The O", artist: "King Von", kind: "line", text: "Von, Von", at: 3.4 };
+  expect(readPick(JSON.stringify(pick))).toEqual({ ...pick, at: 3 });
+  expect(readPick(JSON.stringify({ ...pick, title: "x".repeat(500) }))!.title).toHaveLength(120);
+  for (const bad of ["", "null", "[]", "{", JSON.stringify({ ...pick, at: "3" }), JSON.stringify({ ...pick, at: -1 }), JSON.stringify({ ...pick, id: "?" }), JSON.stringify({ ...pick, kind: "x" }), "x".repeat(3000)])
+    expect(readPick(bad)).toBeNull();
+
+  const points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
+  const env = { PICKS: { writeDataPoint: (p: (typeof points)[number]) => void points.push(p) } };
+  const send = (body: string, origin = "https://newyearsdrop.labs.lincolnmaxwell.com") =>
+    tracker.fetch(new Request("https://x.test/pick", { method: "POST", body, headers: { origin } }), env).then((r) => r.status);
+  expect(await send(JSON.stringify(pick))).toBe(204);
+  expect(await send(JSON.stringify(pick), "https://elsewhere.test")).toBe(403);
+  expect(await send("nope")).toBe(400);
+  expect(await send(JSON.stringify({ ...pick, id: `my:${"é".repeat(80)}` }))).toBe(204);
+  expect(points).toHaveLength(2);
+  expect(points[0]!.blobs).toEqual(["Took Her To The O", "King Von", "line", "Von, Von", "dz874915642"]);
+  expect(new TextEncoder().encode(points[1]!.indexes[0]!).length).toBeLessThanOrEqual(96);
 });
