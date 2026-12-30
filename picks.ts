@@ -12,8 +12,9 @@ function query(sql: string): Row[] {
 const from = "FROM new_years_drop_picks WHERE timestamp > toDateTime('2026-12-30 16:18:30')";
 const picks = "SUM(_sample_interval) AS picks";
 
+// By title, since Apple and Deezer have different IDs for the same song.
 const [visits] = query(
-  `SELECT count() AS visits, avg(songs) AS songs, avg(picks) AS picks FROM (SELECT blob7 AS visit, count(DISTINCT blob5) AS songs, ${picks} ${from} AND blob7 != '' GROUP BY visit)`,
+  `SELECT count() AS visits, avg(songs) AS songs, avg(picks) AS picks FROM (SELECT blob7 AS visit, count(DISTINCT blob1) AS songs, ${picks} ${from} AND blob7 != '' GROUP BY visit)`,
 );
 const songs = query(`SELECT blob1 AS title, blob2 AS artist, ${picks} ${from} GROUP BY title, artist ORDER BY picks DESC LIMIT 25`);
 const moments = query(
