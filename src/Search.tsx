@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { searches, searchSongs, type Track } from "./api";
+import { ownSong, searches, searchSongs, type Track } from "./api";
 import { Cover } from "./Cover";
 import { pathFor } from "./pages";
 import { songs } from "./songs";
@@ -82,6 +82,15 @@ export function Search({ term, active, onTerm, onPick }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {searching && (fresh || failed) && (
+        <button className="own enter" onClick={() => onPick(ownSong(term))}>
+          <Cover track={ownSong(term)} size={120} />
+          <span className="names">
+            <span className="title">Use “{term.trim()}”</span>
+            <span className="artist">Can’t find your song?</span>
+          </span>
+        </button>
       )}
     </main>
   );

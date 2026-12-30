@@ -3,6 +3,9 @@ import { name, site } from "./brand";
 
 const fallbackColor = "#26262b";
 
+/** Shown when a song has no cover. */
+export const note = "M9 4.500 20 2v13.500a3.250 3.250 0 1 1-2-3V6.700l-7 1.600v9.700a3.250 3.250 0 1 1-2-3z";
+
 type Cover = { img: HTMLImageElement | null; color: string };
 
 const covers = new Map<string, Promise<Cover>>();
@@ -10,6 +13,7 @@ const covers = new Map<string, Promise<Cover>>();
 export const colors = new Map<string, string>();
 
 export function loadCover(track: Track): Promise<Cover> {
+  if (!track.art) return Promise.resolve({ img: null, color: fallbackColor });
   const cached = covers.get(track.id);
   if (cached) return cached;
   const img = new Image();
@@ -113,6 +117,14 @@ export async function drawCard(track: Track, time: string, { img, color }: Cover
   ctx.fillStyle = "rgb(255 255 255 / 0.1)";
   ctx.fillRect(left, top, size, size);
   if (img) ctx.drawImage(img, left, top, size, size);
+  else {
+    // Same note as Cover.tsx, which is drawn on a 24px grid.
+    const scale = 12;
+    ctx.translate(W / 2 - 12 * scale, top + size / 2 - 12 * scale);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgb(255 255 255 / 0.5)";
+    ctx.fill(new Path2D(note));
+  }
   ctx.restore();
 
   ctx.textAlign = "center";

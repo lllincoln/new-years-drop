@@ -80,7 +80,7 @@ ul { list-style: none; }
 
 .songs { transition: opacity 0.15s; }
 .songs.stale { opacity: 0.45; }
-.songs a, .songs.skeleton li, .lines .row {
+.songs a, .own, .songs.skeleton li, .lines .row {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -92,9 +92,9 @@ ul { list-style: none; }
 .lines .row { justify-content: space-between; align-items: baseline; padding: 11px 10px; }
 .lines .row > span:first-child { font-size: 1.1875rem; font-weight: 550; line-height: 1.25; text-wrap: pretty; }
 
-.songs a:active, .lines .row:active { background: var(--fill); }
+.songs a:active, .own:active, .lines .row:active { background: var(--fill); }
 @media (hover: hover) {
-  .songs a:hover, .lines .row:hover { background: var(--fill); }
+  .songs a:hover, .own:hover, .lines .row:hover { background: var(--fill); }
 }
 
 .back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; border-radius: 50%; }
@@ -304,3 +304,8 @@ ul { list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* A song without a cover, or one that isn't in the results. */
+.cover.blank { display: grid; place-items: center; }
+.cover.blank svg { width: 42%; opacity: 0.5; }
+.own { width: 100%; }

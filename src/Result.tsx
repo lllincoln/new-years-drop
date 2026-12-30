@@ -99,7 +99,7 @@ export function Result({ track, at, onBack }: Props) {
         <Cover track={track} size={800} morph />
         <div className="names">
           <h1 className="title">{track.title}</h1>
-          <span className="artist">{track.artist}</span>
+          {track.artist && <span className="artist">{track.artist}</span>}
         </div>
         <Listen track={track} />
         <div className="when">

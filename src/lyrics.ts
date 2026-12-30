@@ -41,6 +41,23 @@ const versionWords =
   /\b(live|remix|mix|slowed|sped|reverb|acoustic|demo|karaoke|instrumental|lofi|extended|nightcore|taylor's version)\b/g;
 const version = (title: string) => [...new Set(plain(title).toLowerCase().match(versionWords))].sort().join();
 
+const sameSong = (a: Song, b: Song) =>
+  key(cleanTitle(a.title)) === key(cleanTitle(b.title)) &&
+  key(cleanArtist(a.artist)) === key(cleanArtist(b.artist)) &&
+  Math.abs(a.seconds - b.seconds) <= 3;
+
+/** Takes turns between two lists of results. A song in both appears once, as the first list has it. */
+export function mergeSongs<T extends Song>(first: T[], second: T[]): T[] {
+  const merged: T[] = [];
+  for (let i = 0; i < Math.max(first.length, second.length); i++) {
+    const other = second[i];
+    for (const song of [first[i], other && (first.find((s) => sameSong(s, other)) ?? other)]) {
+      if (song && !merged.some((s) => sameSong(s, song))) merged.push(song);
+    }
+  }
+  return merged;
+}
+
 // ---- Reading lyric files
 
 export function parseLrc(lrc: string): Line[] {

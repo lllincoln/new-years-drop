@@ -1,4 +1,4 @@
-import { baseTitle, cleanArtist, cleanTitle, matchLyrics, toParts, type Entry, type Part } from "./lyrics";
+import { baseTitle, cleanArtist, cleanTitle, matchLyrics, mergeSongs, toParts, type Entry, type Part } from "./lyrics";
 
 export type Track = {
   /** Apple's ID, or Deezer's with "dz" in front. */
@@ -50,7 +50,7 @@ async function apple(path: string, signal?: AbortSignal): Promise<Track[]> {
     }));
 }
 
-// ---- Deezer, for when Apple is down or doesn't have the song
+// ---- Deezer
 
 type DeezerSong = {
   id: number;
@@ -98,29 +98,47 @@ const fromDeezer = (s: DeezerSong): Track => ({
 /** Past searches this visit, so going back or retyping never searches again. */
 export const searches = new Map<string, Track[]>();
 
+/**
+ * Apple's results never include explicit versions, so Deezer is asked every time too.
+ * Whichever answers first with songs, the other gets a moment longer to join in.
+ */
 export async function searchSongs(term: string, signal: AbortSignal) {
   // Adding media=music here makes Apple redirect iPhones into the Music app.
-  const params = new URLSearchParams({ term, entity: "song", limit: "20" });
-  let failed = false;
-  let tracks = await apple(`search?${params}`, signal).catch(() => {
-    failed = true;
-    return [] as Track[];
-  });
+  const fromApple = apple(`search?${new URLSearchParams({ term, entity: "song", limit: "20" })}`, signal);
+  const fromDeezerSearch = deezer<{ data: DeezerSong[] }>(
+    `search?${new URLSearchParams({ q: term, limit: "20" })}`,
+    signal,
+  ).then(({ data }) => data.map(fromDeezer));
+
+  const found: { apple?: Track[]; deezer?: Track[] } = {};
+  const both = Promise.allSettled([
+    fromApple.then((t) => void (found.apple = t)),
+    fromDeezerSearch.then((t) => void (found.deezer = t)),
+  ]);
+  const first = Promise.any([fromApple, fromDeezerSearch].map((p) => p.then((t) => t.length || Promise.reject())));
+  await Promise.race([both, first.then(() => new Promise((r) => setTimeout(r, 1500)), () => both)]);
   signal.throwIfAborted();
-  if (!tracks.length) {
-    try {
-      const { data } = await deezer<{ data: DeezerSong[] }>(`search?${new URLSearchParams({ q: term, limit: "20" })}`, signal);
-      tracks = data.map(fromDeezer);
-    } catch (e) {
-      if (failed || signal.aborted) throw e;
-    }
-  }
-  tracks = [...new Map(tracks.map((t) => [t.id, t])).values()];
+  if (!found.apple && !found.deezer) throw new Error("Search is down");
+
+  const tracks = mergeSongs(found.deezer ?? [], found.apple ?? []);
+  // Nothing found while one of them was down might be wrong, so search again next time.
+  if (!tracks.length && !(found.apple && found.deezer)) throw new Error("Search is partly down");
   searches.set(term, tracks);
   return tracks;
 }
 
+const own = "my:";
+
+/** A song none of the databases have. The name lives in the ID, so links to it work too. */
+export const ownSong = (title: string): Track => {
+  const name = title.trim().slice(0, 80);
+  return { id: own + name, title: name, artist: "", seconds: 6000, art: "" };
+};
+
+export const isOwn = (track: Track) => track.id.startsWith(own);
+
 export async function lookupSong(id: string): Promise<Track | null> {
+  if (id.startsWith(own) && id.slice(own.length).trim()) return ownSong(id.slice(own.length));
   if (/^dz\d+$/.test(id)) return fromDeezer(await deezer<DeezerSong>(`track/${id.slice(2)}`));
   if (/^\d+$/.test(id)) return (await apple(`lookup?id=${id}`))[0] ?? null;
   return null;

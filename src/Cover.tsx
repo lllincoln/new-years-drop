@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { artwork, type Track } from "./api";
+import { note } from "./card";
 
 const seen = new Set<string>();
 
@@ -9,6 +10,13 @@ type Props = { track: Track; size: 120 | 800; lazy?: boolean; morph?: boolean };
 export function Cover({ track, size, lazy, morph }: Props) {
   const src = artwork(track, size);
   const [ready, setReady] = useState(seen.has(src));
+  if (!track.art) {
+    return (
+      <span className="cover blank" style={{ viewTransitionName: morph ? "cover" : undefined }}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={note} /></svg>
+      </span>
+    );
+  }
   return (
     <span
       className="cover"

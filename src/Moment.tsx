@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { fetchParts, songParts, type Track } from "./api";
+import { fetchParts, isOwn, songParts, type Track } from "./api";
 import { BackButton } from "./BackButton";
 import { loadCover } from "./card";
 import { Cover } from "./Cover";
@@ -9,7 +9,7 @@ import { digitsToSeconds, duration, formatDigits, toDigits } from "./time";
 type Props = { track: Track; onBack: () => void; onPick: (at: number) => void };
 
 export function Moment({ track, onBack, onPick }: Props) {
-  const [parts, setParts] = useState(() => songParts.get(track.id));
+  const [parts, setParts] = useState(() => (isOwn(track) ? [] : songParts.get(track.id)));
   const [problem, setProblem] = useState<"none" | "failed" | null>(null);
   const [pick, setPick] = useState<Choice | null>(null);
   const [digits, setDigits] = useState(track.at ? toDigits(track.at) : "");
@@ -18,7 +18,7 @@ export function Moment({ track, onBack, onPick }: Props) {
 
   useEffect(() => {
     loadCover(track); // ready before the result screen needs it
-    if (songParts.has(track.id)) return;
+    if (isOwn(track) || songParts.has(track.id)) return;
     let gone = false;
     const without = (reason: "none" | "failed") => {
       if (gone) return;
@@ -55,7 +55,7 @@ export function Moment({ track, onBack, onPick }: Props) {
         <Cover track={track} size={120} morph />
         <span className="names">
           <span className="title">{track.title}</span>
-          <span className="artist">{track.artist}</span>
+          {track.artist && <span className="artist">{track.artist}</span>}
         </span>
       </header>
       <h1>Which part at midnight?</h1>
@@ -63,6 +63,7 @@ export function Moment({ track, onBack, onPick }: Props) {
         <label htmlFor="time">Time in song</label>
         <input
           id="time"
+          autoFocus={isOwn(track)}
           inputMode="numeric"
           autoComplete="off"
           placeholder="0:00"

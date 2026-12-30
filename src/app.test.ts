@@ -1,5 +1,6 @@
+import { lookupSong, ownSong } from "./api";
 import { expect, test } from "bun:test";
-import { baseTitle, cleanArtist, cleanTitle, matchLyrics, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
+import { baseTitle, cleanArtist, cleanTitle, matchLyrics, mergeSongs, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
 import { describe, pathFor, titleFor } from "./pages";
 import { songs } from "./songs";
 import { clock, digitsToSeconds, duration, formatDigits, nextNewYear, phaseAt, playTime, toDigits } from "./time";
@@ -131,6 +132,28 @@ test("instrumental parts", () => {
     { kind: "gap", at: 48, to: 61 },
     { kind: "line", at: 61.5, text: "After" },
   ]);
+});
+
+test("mergeSongs", () => {
+  const song = (id: string, title: string, artist: string, seconds: number) => ({ id, title, artist, seconds });
+  const deezer = [song("d1", "Took Her To The O", "King Von", 194), song("d2", "Crazy Story (feat. Lil Durk)", "King Von", 195)];
+  const apple = [
+    song("a1", "Took Her to the O (Jersey Club)", "FaithGangg", 123.4),
+    song("a2", "Took Her to the O", "King Von", 195.9),
+    song("a3", "Crazy Story", "King Von & Lil Durk", 195.4),
+    song("a4", "Took Her to the O", "King Von", 240),
+  ];
+  expect(mergeSongs(deezer, apple).map((s) => s.id)).toEqual(["d1", "a1", "d2", "a4"]);
+  expect(mergeSongs([], apple)).toEqual(apple);
+  expect(mergeSongs(deezer, [])).toEqual(deezer);
+});
+
+test("a song no database has", async () => {
+  const song = ownSong("  My remix & more ");
+  expect(song.title).toBe("My remix & more");
+  const link = new URL(pathFor(song, 75), "https://x.test");
+  expect(await lookupSong(link.searchParams.get("song")!)).toEqual(song);
+  expect(await lookupSong("my: ")).toBeNull();
 });
 
 test("song pages", () => {
