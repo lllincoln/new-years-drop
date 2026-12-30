@@ -2,6 +2,7 @@ import tracker, { readPick } from "../tracker/index";
 import { lookupSong, ownSong } from "./api";
 import { expect, test } from "bun:test";
 import { baseTitle, cleanArtist, cleanTitle, matchLyrics, mergeSongs, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
+import { site } from "./brand";
 import { describe, pathFor, titleFor } from "./pages";
 import { songs } from "./songs";
 import { clock, digitsToSeconds, duration, formatDigits, nextNewYear, phaseAt, playTime, toDigits } from "./time";
@@ -174,21 +175,54 @@ test("song pages", () => {
 });
 
 test("counting picks", async () => {
-  const pick = { id: "dz874915642", title: "Took Her To The O", artist: "King Von", kind: "line", text: "Von, Von", at: 3.4 };
+  const pick = { token: "good", id: "dz874915642", title: "Took Her To The O", artist: "King Von", kind: "line", text: "Von, Von", at: 3.4 };
   expect(readPick(JSON.stringify(pick))).toEqual({ ...pick, at: 3 });
   expect(readPick(JSON.stringify({ ...pick, title: "x".repeat(500) }))!.title).toHaveLength(120);
-  for (const bad of ["", "null", "[]", "{", JSON.stringify({ ...pick, at: "3" }), JSON.stringify({ ...pick, at: -1 }), JSON.stringify({ ...pick, id: "?" }), JSON.stringify({ ...pick, kind: "x" }), "x".repeat(3000)])
+  const wrong = [{ token: "" }, { token: undefined }, { token: "x".repeat(2049) }, { at: "3" }, { at: -1 }, { id: "?" }, { kind: "x" }];
+  for (const bad of ["", "null", "[]", "{", "x".repeat(5000), ...wrong.map((w) => JSON.stringify({ ...pick, ...w }))])
     expect(readPick(bad)).toBeNull();
 
   const points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
-  const env = { PICKS: { writeDataPoint: (p: (typeof points)[number]) => void points.push(p) } };
-  const send = (body: string, origin = "https://newyearsdrop.labs.lincolnmaxwell.com") =>
-    tracker.fetch(new Request("https://x.test/pick", { method: "POST", body, headers: { origin } }), env).then((r) => r.status);
-  expect(await send(JSON.stringify(pick))).toBe(204);
-  expect(await send(JSON.stringify(pick), "https://elsewhere.test")).toBe(403);
-  expect(await send("nope")).toBe(400);
-  expect(await send(JSON.stringify({ ...pick, id: `my:${"é".repeat(80)}` }))).toBe(204);
-  expect(points).toHaveLength(2);
-  expect(points[0]!.blobs).toEqual(["Took Her To The O", "King Von", "line", "Von, Von", "dz874915642"]);
-  expect(new TextEncoder().encode(points[1]!.indexes[0]!).length).toBeLessThanOrEqual(96);
+  const used = new Set<string>();
+  let calls = 0;
+  let checks = 0;
+  const env = {
+    PICKS: { writeDataPoint: (p: (typeof points)[number]) => void points.push(p) },
+    LIMIT: { limit: async ({ key }: { key: string }) => ({ success: key !== "9.9.9.9" && ++calls > 0 }) },
+    TURNSTILE_SECRET: "secret",
+  };
+  const answers: Record<string, object> = {
+    good: { success: true, action: "pick", hostname: site },
+    second: { success: true, action: "pick", hostname: site },
+    elsewhere: { success: true, action: "pick", hostname: "evil.test" },
+    other: { success: true, action: "login", hostname: site },
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: { body: URLSearchParams }) => {
+    checks++;
+    const token = init.body.get("response")!;
+    if (token === "down") throw new Error("offline");
+    const answer = used.has(token) ? { success: false } : (answers[token] ?? { success: false });
+    used.add(token);
+    return Response.json(answer);
+  }) as unknown as typeof fetch;
+  try {
+    const send = (body: object, headers: Record<string, string> = {}) =>
+      tracker
+        .fetch(new Request("https://x.test/pick", { method: "POST", body: JSON.stringify(body), headers: { origin: `https://${site}`, "cf-connecting-ip": "1.1.1.1", ...headers } }), env)
+        .then((r) => r.status);
+    expect(await send(pick, { origin: "https://elsewhere.test" })).toBe(403);
+    expect(await send(pick, { "cf-connecting-ip": "9.9.9.9" })).toBe(429);
+    expect(await send({ nope: 1 })).toBe(400);
+    expect(checks).toBe(0); // none of those got as far as the captcha
+    expect(await send(pick)).toBe(204);
+    expect(await send(pick)).toBe(403); // the same token again
+    for (const token of ["fake", "elsewhere", "other", "down"]) expect(await send({ ...pick, token })).toBe(403);
+    expect(points).toHaveLength(1);
+    expect(points[0]!.blobs).toEqual(["Took Her To The O", "King Von", "line", "Von, Von", "dz874915642"]);
+    expect(await send({ ...pick, token: "second", id: `my:${"é".repeat(80)}` })).toBe(204);
+    expect(new TextEncoder().encode(points[1]!.indexes[0]!).length).toBeLessThanOrEqual(96);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

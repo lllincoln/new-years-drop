@@ -5,7 +5,7 @@ import { loadCover } from "./card";
 import { Cover } from "./Cover";
 import { LineUp, type Choice } from "./LineUp";
 import { digitsToSeconds, duration, formatDigits, toDigits } from "./time";
-import { countPick } from "./track";
+import { countPick, prepareToCount } from "./track";
 
 type Props = { track: Track; onBack: () => void; onPick: (at: number) => void };
 
@@ -19,6 +19,7 @@ export function Moment({ track, onBack, onPick }: Props) {
 
   useEffect(() => {
     loadCover(track); // ready before the result screen needs it
+    prepareToCount();
     if (isOwn(track) || songParts.has(track.id)) return;
     let gone = false;
     const without = (reason: "none" | "failed") => {

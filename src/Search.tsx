@@ -92,6 +92,7 @@ export function Search({ term, active, onTerm, onPick }: Props) {
           </span>
         </button>
       )}
+      {!searching && <a className="privacy" href="/privacy">Privacy</a>}
     </main>
   );
 }

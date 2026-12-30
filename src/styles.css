@@ -309,3 +309,5 @@ ul { list-style: none; }
 .cover.blank { display: grid; place-items: center; }
 .cover.blank svg { width: 42%; opacity: 0.5; }
 .own { width: 100%; }
+
+.privacy { display: block; width: fit-content; margin: 24px auto 0; padding: 8px 12px; font-size: 0.8125rem; opacity: 0.5; }
