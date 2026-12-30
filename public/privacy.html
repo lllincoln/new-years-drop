@@ -12,17 +12,34 @@
       h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 20px; }
       p { margin: 0 0 16px; color: rgb(255 255 255 / 0.8); }
       a { color: #fff; }
+      button { padding: 10px 16px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.12); color: #fff; font: inherit; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: default; }
     </style>
   </head>
   <body>
     <main>
       <h1>Privacy</h1>
       <p>There are no accounts, and we don’t collect your name or contact details.</p>
-      <p>When you choose a moment, we count the song and the moment, including the song’s name if you typed it in yourself. We also save your country and a random ID for that visit, to see what’s popular where and how many songs people choose. The ID isn’t saved on your device and changes every visit. We don’t save your IP address.</p>
+      <p>When you choose a moment, we count the song and the moment, including the song’s name if you typed it in yourself. We also save your country and a random ID, to see what’s popular where and how many songs people choose. We don’t save your IP address.</p>
+      <p>The ID is kept in a cookie for 90 days, and the counts are kept for about the same time. In the EU, EEA and UK, we ask before using the cookie. Without it, the ID is forgotten when you close the page.</p>
+      <p><button id="off">Turn off the cookie</button></p>
+      <p>We may share the results publicly, such as the most popular songs in each country. We’d leave out the IDs and any song names people typed in themselves.</p>
       <p>Visits are counted with Cloudflare Web Analytics.</p>
       <p>To keep bots out of the counts, we use Cloudflare Turnstile, which checks your browser in the background, and your IP address is used briefly to limit repeated requests. See Cloudflare’s <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>.</p>
       <p>Songs, covers and lyrics come straight from Apple, Deezer and LRCLIB, so those services receive your searches and your IP address.</p>
       <p><a href="/">New Year’s Drop</a></p>
     </main>
+    <script>
+      const off = document.getElementById("off");
+      const done = () => {
+        off.textContent = "The cookie is off";
+        off.disabled = true;
+      };
+      if (/(^|;\s*)visitor=no(;|$)/.test(document.cookie)) done();
+      off.onclick = () => {
+        document.cookie = "visitor=no; Max-Age=7776000; Path=/; SameSite=Lax; Secure";
+        done();
+      };
+    </script>
   </body>
 </html>

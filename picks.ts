@@ -32,7 +32,7 @@ const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 
 if (Number(visits?.visits)) {
   const { visits: n, songs: each, picks: all } = visits!;
-  console.log(`\n${n} visits with a pick, averaging ${Number(each).toFixed(2)} songs and ${Number(all).toFixed(2)} moments each`);
+  console.log(`\n${n} visitors with a pick, averaging ${Number(each).toFixed(2)} songs and ${Number(all).toFixed(2)} moments each`);
 }
 show("Songs", songs.map((r) => ({ picks: Number(r.picks), song: r.title, artist: r.artist || "(typed in)" })));
 show(

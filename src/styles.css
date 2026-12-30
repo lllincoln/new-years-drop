@@ -312,3 +312,24 @@ ul { list-style: none; }
 
 footer { display: flex; justify-content: center; gap: 8px; margin-top: 24px; font-size: 0.8125rem; }
 footer a { padding: 8px 12px; opacity: 0.5; }
+
+/* Sits below the page, and stays in view while scrolling. */
+.consent {
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% - 24px);
+  max-width: 456px;
+  margin: 0 auto 12px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 14px;
+  background: #2b2b2f;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.45);
+  font-size: 0.9375rem;
+}
+.consent p { flex: 1; }
+.consent a { color: var(--muted); text-decoration: underline; white-space: nowrap; }
+.consent div { display: flex; gap: 8px; }
+.consent button { min-width: 52px; height: 44px; padding: 0 14px; border-radius: 10px; background: rgb(255 255 255 / 0.14); font-weight: 600; text-align: center; }

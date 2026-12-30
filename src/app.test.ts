@@ -3,6 +3,7 @@ import { lookupSong, ownSong } from "./api";
 import { expect, test } from "bun:test";
 import { baseTitle, cleanArtist, cleanTitle, matchLyrics, mergeSongs, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
 import { site } from "./brand";
+import { readCookie, ruleFor } from "./visitor";
 import { describe, pathFor, titleFor } from "./pages";
 import { songs } from "./songs";
 import { clock, digitsToSeconds, duration, formatDigits, nextNewYear, phaseAt, playTime, toDigits } from "./time";
@@ -172,6 +173,17 @@ test("song pages", () => {
   expect(describe(brightside)).toStartWith("Press play at 11:59:02 PM on New Year’s Eve and the chorus in Mr. Brightside");
   expect(pathFor(brightside, 10)).toBe("/?song=1526194192&at=10");
   expect(pathFor(null, null)).toBe("/");
+});
+
+test("who gets asked about the cookie", () => {
+  const trace = (loc: string) => `fl=1\nh=x\nip=1.1.1.1\nloc=${loc}\ntls=TLSv1.3\n`;
+  for (const c of ["DE", "FR", "IE", "GB", "NO", "RE"]) expect(ruleFor(trace(c))).toBe("ask");
+  for (const c of ["US", "CA", "AU", "BR", "JP"]) expect(ruleFor(trace(c))).toBe("allowed");
+  for (const t of [trace("XX"), trace("T1"), "", "<html>"]) expect(ruleFor(t)).toBe("unknown");
+  const id = "0b0e7a52-5f0c-4c5e-9d5a-1f2e3d4c5b6a";
+  expect(readCookie(`a=1; visitor=${id}; b=2`)).toBe(id);
+  expect(readCookie("visitor=no")).toBe("no");
+  for (const c of ["", "xvisitor=no", "visitor=", "visitor=nope", "visitor=<b>"]) expect(readCookie(c)).toBeUndefined();
 });
 
 test("counting picks", async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lookupSong, type Track } from "./api";
+import { Consent } from "./Consent";
 import { Moment } from "./Moment";
 import { pathFor, titleFor } from "./pages";
 import { Result } from "./Result";
@@ -89,7 +90,17 @@ export function App() {
   };
 
   const { track, at } = view;
-  if (!track) return <Search term={term} active={active} onTerm={setTerm} onPick={(t) => go(t, null)} />;
-  if (at === null) return <Moment key={track.id} track={track} onBack={back} onPick={(s) => go(track, s)} />;
+  if (!track || at === null) {
+    return (
+      <>
+        {track ? (
+          <Moment key={track.id} track={track} onBack={back} onPick={(s) => go(track, s)} />
+        ) : (
+          <Search term={term} active={active} onTerm={setTerm} onPick={(t) => go(t, null)} />
+        )}
+        <Consent />
+      </>
+    );
+  }
   return <Result key={`${track.id}-${at}`} track={track} at={at} onBack={back} />;
 }

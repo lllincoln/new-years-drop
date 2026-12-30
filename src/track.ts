@@ -1,6 +1,7 @@
 import type { Track } from "./api";
 import { site } from "./brand";
 import type { Choice } from "./LineUp";
+import { visitorId } from "./visitor";
 
 /** Public by design. The matching secret is only stored in the tracker. */
 const sitekey = "0x4AAAAAAHJriu9cHPiCpcZd";
@@ -69,9 +70,6 @@ export function prepareToCount() {
 
 const sent = new Set<string>();
 
-/** Groups the picks from one visit. Only kept in memory, so it's gone when the page closes. */
-let visit: string | undefined;
-
 /** Counts which songs and moments get picked. Nothing about the person is kept. See tracker/. */
 export async function countPick(track: Track, pick: Choice, at: number) {
   if (!live()) return;
@@ -84,7 +82,7 @@ export async function countPick(track: Track, pick: Choice, at: number) {
     const { token: waiting } = ready!;
     ready = undefined; // each token works once
     const token = await waiting;
-    visit ??= crypto.randomUUID();
+    const visit = await visitorId();
     navigator.sendBeacon("/pick", JSON.stringify({ token, visit, id: track.id, title, artist, kind: pick.kind, text: pick.text ?? "", at }));
   } catch {
     // Only the count is lost.
