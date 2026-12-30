@@ -1,0 +1,132 @@
+import { expect, test } from "bun:test";
+import { baseTitle, cleanArtist, cleanTitle, matchLyrics, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
+import { clock, digitsToSeconds, duration, formatDigits, nextNewYear, phaseAt, playTime, toDigits } from "./time";
+
+const midnight = nextNewYear(new Date(2026, 11, 30, 10));
+
+test("play time lands the moment on midnight", () => {
+  expect(midnight).toBe(new Date(2027, 0, 1).getTime());
+  expect(clock(playTime(midnight, 72), "en-US").replace(/\s/g, " ")).toBe("11:58:48 PM");
+  expect(clock(playTime(midnight, 60.56), "en-US").replace(/\s/g, " ")).toBe("11:58:59 PM");
+});
+
+test("countdown phases", () => {
+  const play = playTime(midnight, 72);
+  const at = (now: number) => phaseAt(now, midnight, 72);
+  expect(at(play - 61_000)).toEqual({ name: "waiting", left: 61 });
+  expect(at(play - 60_000)).toEqual({ name: "ready", left: 60 });
+  expect(at(play - 1)).toEqual({ name: "ready", left: 1 });
+  expect(at(play)).toEqual({ name: "play" });
+  expect(at(play + 3000)).toEqual({ name: "playing", left: 69 });
+  expect(at(midnight - 1)).toEqual({ name: "playing", left: 1 });
+  expect(at(midnight)).toEqual({ name: "midnight" });
+  expect(phaseAt(midnight, midnight, 0)).toEqual({ name: "play" });
+});
+
+test("typed times", () => {
+  expect(formatDigits("")).toBe("");
+  expect(formatDigits("5")).toBe("0:05");
+  expect(formatDigits("112")).toBe("1:12");
+  expect(digitsToSeconds("112")).toBe(72);
+  for (const s of [5, 48, 60, 72, 605]) expect(digitsToSeconds(toDigits(s))).toBe(s);
+  expect(toDigits(0)).toBe("");
+  expect(duration(136331)).toBe("37:52:11");
+});
+
+test("names", () => {
+  expect(cleanTitle("Titanium (feat. Sia)")).toBe("Titanium");
+  expect(cleanTitle("Don’t Stop Believin' (2024 Remaster)")).toBe("Don't Stop Believin'");
+  expect(cleanTitle("Nevada (feat. X) [Slowed + Reverb]")).toBe("Nevada [Slowed + Reverb]");
+  expect(baseTitle("Nevada (feat. X) [Slowed + Reverb]")).toBe("Nevada");
+  expect(baseTitle("Nevada - Lofi Mix")).toBe("Nevada");
+  expect(baseTitle("(I Can't Get No) Satisfaction")).toBe("(I Can't Get No) Satisfaction");
+  expect(cleanArtist("JAŸ-Z")).toBe("JAY-Z");
+});
+
+test("reading lyric files", () => {
+  expect(parseLrc("[ar: X]\n[00:15.01] One\n[00:20.00]\n[01:02.5][00:05.00] Two\n[00:30.00] ♪")).toEqual([
+    { at: 5, text: "Two" },
+    { at: 15.01, text: "One" },
+    { at: 20, text: "" },
+    { at: 30, text: "" },
+    { at: 62.5, text: "Two" },
+  ]);
+  const file = `lines:
+- text: One two
+  start_ms: 45000
+  end_ms: 47581
+  words:
+  - text: 'One '
+    start_ms: 45000
+  - text: two
+    start_ms: 47557
+- text: No words
+  start_ms: 50000
+  end_ms: 52000
+`;
+  const ends = parseWordEnds(file);
+  expect(ends).toHaveLength(1);
+  expect(ends[0]!.end).toBeCloseTo(47.907);
+});
+
+const song = { title: "Song", artist: "Band", seconds: 200 };
+const lrc = (stretch: number, tail = "") =>
+  [["alpha", 10], ["bravo", 20], ["charlie", 30], ["delta", 60]]
+    .map(([t, s]) => `[00:${(Number(s) * stretch).toFixed(2)}] ${t}`)
+    .join("\n") + tail;
+const file = (over: Partial<Entry> = {}): Entry => ({
+  trackName: "Song", artistName: "Band", duration: 200, syncedLyrics: lrc(1), ...over,
+});
+const starts = (entries: Entry[], over = {}) => matchLyrics(entries, { ...song, ...over })?.map((l) => l.at) ?? null;
+
+test("finds this recording's lyrics", () => {
+  expect(starts([file()])).toEqual([10, 20, 30, 60]);
+  expect(starts([file({ duration: 260 })])).toBeNull();
+  expect(starts([])).toBeNull();
+  expect(starts([file({ syncedLyrics: null })])).toBeNull();
+});
+
+test("ignores other songs and covers", () => {
+  expect(starts([file({ artistName: "Someone Else" })])).toBeNull();
+  expect(starts([file({ trackName: "Different" })])).toBeNull();
+  expect(starts([file({ artistName: "The Band & Friend" })])).not.toBeNull();
+});
+
+test("rejects the original's timings pasted onto another version", () => {
+  const original = [file(), file(), file()];
+  const pasted = file({ duration: 260 });
+  const slowed = { title: "Song [Slowed]", seconds: 260 };
+  expect(starts([...original, pasted], slowed)).toBeNull();
+  expect(starts([...original, pasted, file({ duration: 260, syncedLyrics: lrc(1.3) })], slowed)).toEqual([13, 26, 39, 78]);
+  expect(starts([...original, pasted])).toEqual([10, 20, 30, 60]);
+});
+
+test("accepts a less common length of the normal version", () => {
+  const longer = [1, 2, 3, 4].map(() => file({ duration: 210 }));
+  expect(starts([...longer, file(), file()])).toEqual([10, 20, 30, 60]);
+});
+
+test("one odd file doesn't outvote the rest", () => {
+  expect(starts([file({ syncedLyrics: lrc(1.2) }), file(), file()])).toEqual([10, 20, 30, 60]);
+});
+
+test("where the vocals end", () => {
+  const cleared = (s: string) => file({ syncedLyrics: lrc(1, `\n[00:${s}]`) });
+  expect(matchLyrics([cleared("38.00"), cleared("34.00")], song)![2]!.end).toBe(34);
+  const timed = file({
+    hasWordSync: true,
+    lyricsfile: "lines:\n- text: charlie\n  start_ms: 30100\n  end_ms: 32000\n  words:\n  - text: charlie\n    start_ms: 31000\n",
+  });
+  expect(matchLyrics([cleared("34.00"), timed], song)![2]!.end).toBe(32);
+});
+
+test("instrumental parts", () => {
+  expect(toParts([{ at: 10, text: "Verse" }, { at: 45.7, text: "Before", end: 47.9 }, { at: 61.5, text: "After", end: 63 }], 66)).toEqual([
+    { kind: "gap", at: 0, to: 10 },
+    { kind: "line", at: 10, text: "Verse" },
+    { kind: "gap", at: 12, to: 45 },
+    { kind: "line", at: 45.7, text: "Before" },
+    { kind: "gap", at: 48, to: 61 },
+    { kind: "line", at: 61.5, text: "After" },
+  ]);
+});
