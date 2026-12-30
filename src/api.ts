@@ -7,8 +7,10 @@ export type Track = {
   artist: string;
   seconds: number;
   art: string;
-  /** Suggested moment, in seconds. Featured songs only. */
+  /** Suggested songs only: the moment in seconds, what it is, and the address of its page. */
   at?: number;
+  moment?: string;
+  slug?: string;
 };
 
 export const artwork = (track: Track, size: number) =>

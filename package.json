@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun --hot server.ts",
     "start": "NODE_ENV=production bun server.ts",
-    "build": "rm -rf dist && bun build src/index.html --outdir dist --minify && cp public/* dist",
+    "build": "bun build.tsx",
     "deploy": "bun run build && cf deploy ./dist",
     "test": "bun test",
     "typecheck": "tsc --noEmit"

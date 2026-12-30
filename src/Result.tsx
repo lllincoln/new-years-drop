@@ -9,9 +9,9 @@ import { useWakeLock } from "./useWakeLock";
 
 type Props = { track: Track; at: number; onBack: () => void };
 
-function words(phase: Phase, time: string): [label: string, big: string, small: string] {
+function words(phase: Phase, time: string, moment?: string): [label: string, big: string, small: string] {
   switch (phase.name) {
-    case "waiting": return ["Press play on New Year’s Eve at", time, duration(phase.left)];
+    case "waiting": return [moment ? `For ${moment} at midnight, press play at` : "Press play on New Year’s Eve at", time, duration(phase.left)];
     case "ready": return ["Press play in", String(phase.left), time];
     case "play": return ["Now", "Play", ""];
     case "playing": return ["Midnight in", duration(phase.left), ""];
@@ -86,7 +86,7 @@ export function Result({ track, at, onBack }: Props) {
   };
 
   const phase = phaseAt(now, midnight, at);
-  const [label, big, small] = words(phase, time);
+  const [label, big, small] = words(phase, time, at === track.at ? track.moment : undefined);
 
   useEffect(() => {
     if (phase.name === "play") navigator.vibrate?.(300);
@@ -98,7 +98,7 @@ export function Result({ track, at, onBack }: Props) {
       <div className="stage">
         <Cover track={track} size={800} morph />
         <div className="names">
-          <span className="title">{track.title}</span>
+          <h1 className="title">{track.title}</h1>
           <span className="artist">{track.artist}</span>
         </div>
         <Listen track={track} />

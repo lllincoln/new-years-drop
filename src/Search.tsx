@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { searches, searchSongs, type Track } from "./api";
 import { Cover } from "./Cover";
-import { featured } from "./featured";
+import { pathFor } from "./pages";
+import { songs } from "./songs";
 import { duration } from "./time";
 
 type Props = {
@@ -35,7 +36,7 @@ export function Search({ term, active, onTerm, onPick }: Props) {
     };
   }, [query, searching]);
 
-  const fresh = searching ? searches.get(query) : featured;
+  const fresh = searching ? searches.get(query) : songs;
   const tracks = fresh ?? searches.get(shown);
 
   return (
@@ -63,14 +64,21 @@ export function Search({ term, active, onTerm, onPick }: Props) {
         <ul key={searching ? shown : ""} className={fresh ? "songs enter" : "songs enter stale"} aria-busy={!fresh}>
           {tracks.map((t) => (
             <li key={t.id}>
-              <button onClick={() => onPick(t)}>
+              <a
+                href={pathFor(t, t.at ?? null)}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  e.preventDefault();
+                  onPick(t);
+                }}
+              >
                 <Cover track={t} size={120} lazy morph={t.id === active} />
                 <span className="names">
                   <span className="title">{t.title}</span>
                   <span className="artist">{t.artist}</span>
                 </span>
                 <span className="length">{duration(t.seconds)}</span>
-              </button>
+              </a>
             </li>
           ))}
         </ul>

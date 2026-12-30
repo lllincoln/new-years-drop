@@ -1,23 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { lookupSong, type Track } from "./api";
-import { featured } from "./featured";
 import { Moment } from "./Moment";
+import { pathFor, titleFor } from "./pages";
 import { Result } from "./Result";
 import { Search } from "./Search";
+import { songs } from "./songs";
 
 type View = { track: Track | null; at: number | null; depth: number };
 
 const home: View = { track: null, at: null, depth: 0 };
 
 history.scrollRestoration = "manual";
-
-function urlFor({ track, at }: View) {
-  if (!track) return "/";
-  const params = new URLSearchParams({ song: track.id });
-  if (at !== null) params.set("at", String(at));
-  return `/?${params}`;
-}
 
 function animate(update: () => void) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -52,21 +46,26 @@ export function App() {
     return () => removeEventListener("popstate", onPop);
   }, []);
 
+  useEffect(() => {
+    if (view) document.title = titleFor(view.track);
+  }, [view]);
+
   // Opened from a link: rebuild the view from the URL.
   useEffect(() => {
     if (current.current) return;
-    const params = new URLSearchParams(location.search);
+    const song = songs.find((s) => `/${s.slug}` === location.pathname);
+    const params = new URLSearchParams(song ? { song: song.id, at: String(song.at) } : location.search);
     const id = params.get("song") ?? "";
     const at = Number(params.get("at"));
     const open = (track: Track | null) => {
       const valid = track && params.has("at") && at >= 0 && at < track.seconds;
       const next = { track, at: valid ? at : null, depth: 0 };
-      history.replaceState(next, "", urlFor(next));
+      history.replaceState(next, "", pathFor(next.track, next.at));
       current.current = next;
       setActive(track?.id);
       setView(next);
     };
-    const known = featured.find((t) => t.id === id);
+    const known = songs.find((s) => s.id === id);
     if (known || !id) open(known ?? null);
     else lookupSong(id).then(open, () => open(null));
   }, []);
@@ -77,7 +76,7 @@ export function App() {
     const from = current.current!;
     if (from.track?.id === track.id && from.at === at) return; // double tap
     const next = { track, at, depth: from.depth + 1 };
-    history.pushState(next, "", urlFor(next));
+    history.pushState(next, "", pathFor(next.track, next.at));
     flushSync(() => setActive(track.id));
     show(next);
   };
@@ -85,7 +84,7 @@ export function App() {
   const back = () => {
     if (view.depth > 0) return history.back();
     const parent = view.at !== null ? { ...view, at: null } : home;
-    history.replaceState(parent, "", urlFor(parent));
+    history.replaceState(parent, "", pathFor(parent.track, parent.at));
     show(parent);
   };
 

@@ -6,6 +6,10 @@
     <meta name="theme-color" content="#131315" />
     <meta name="description" content="Find out exactly when to press play so your song hits at midnight." />
     <title>New Year’s Drop</title>
+    <script>
+      document.documentElement.classList.add("drawn");
+      if (location.search.includes("song=")) document.documentElement.classList.add("linked");
+    </script>
     <link rel="canonical" href="https://newyearsdrop.labs.lincolnmaxwell.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://newyearsdrop.labs.lincolnmaxwell.com/" />
@@ -16,6 +20,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="https://newyearsdrop.labs.lincolnmaxwell.com/icon-180.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>

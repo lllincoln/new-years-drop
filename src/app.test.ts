@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { baseTitle, cleanArtist, cleanTitle, matchLyrics, parseLrc, parseWordEnds, toParts, type Entry } from "./lyrics";
+import { describe, pathFor, titleFor } from "./pages";
+import { songs } from "./songs";
 import { clock, digitsToSeconds, duration, formatDigits, nextNewYear, phaseAt, playTime, toDigits } from "./time";
 
 const midnight = nextNewYear(new Date(2026, 11, 30, 10));
@@ -129,4 +131,20 @@ test("instrumental parts", () => {
     { kind: "gap", at: 48, to: 61 },
     { kind: "line", at: 61.5, text: "After" },
   ]);
+});
+
+test("song pages", () => {
+  expect(new Set(songs.map((s) => s.slug)).size).toBe(songs.length);
+  expect(new Set(songs.map((s) => s.id)).size).toBe(songs.length);
+  for (const s of songs) {
+    expect(s.slug).toMatch(/^[a-z0-9-]+$/);
+    expect(s.at).toBeGreaterThan(0);
+    expect(s.at).toBeLessThan(s.seconds);
+    expect(pathFor(s, s.at)).toBe(`/${s.slug}`);
+    expect(titleFor(s).length).toBeLessThanOrEqual(70);
+  }
+  const brightside = songs.find((s) => s.slug === "mr-brightside")!;
+  expect(describe(brightside)).toStartWith("Press play at 11:59:02 PM on New Year’s Eve and the chorus in Mr. Brightside");
+  expect(pathFor(brightside, 10)).toBe("/?song=1526194192&at=10");
+  expect(pathFor(null, null)).toBe("/");
 });
