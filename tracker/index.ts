@@ -7,7 +7,7 @@ type Env = {
   PICKS: { writeDataPoint(point: { indexes: string[]; blobs: string[]; doubles: number[] }): void };
 };
 
-export type Pick = { token: string; id: string; title: string; artist: string; kind: string; text: string; at: number };
+export type Pick = { token: string; visit: string; id: string; title: string; artist: string; kind: string; text: string; at: number };
 
 const limits = { id: 90, title: 120, artist: 120, text: 200 };
 
@@ -21,14 +21,16 @@ export function readPick(body: string): Pick | null {
     return null;
   }
   if (!data || typeof data !== "object") return null;
-  const { token, id, title, artist, kind, text, at } = data;
+  const { token, visit = "", id, title, artist, kind, text, at } = data;
   if (typeof token !== "string" || !token || token.length > 2048) return null;
+  if (typeof visit !== "string" || !/^([0-9a-f-]{36})?$/.test(visit)) return null;
   if (typeof id !== "string" || typeof title !== "string" || typeof artist !== "string" || typeof text !== "string") return null;
   if (!/^(\d+|dz\d+|my:.+)$/s.test(id) || !title.trim()) return null;
   if (kind !== "line" && kind !== "gap" && kind !== "time") return null;
   if (typeof at !== "number" || !(at > 0 && at < 6000)) return null;
   return {
     token,
+    visit,
     id: id.slice(0, limits.id),
     title: title.slice(0, limits.title),
     artist: artist.slice(0, limits.artist),
@@ -64,11 +66,12 @@ export default {
     const pick = readPick(await request.text());
     if (!pick) return new Response(null, { status: 400 });
     if (!(await isPerson(pick.token, ip, env.TURNSTILE_SECRET))) return new Response(null, { status: 403 });
-    // An index can be at most 96 bytes, and typed song names can be in any alphabet.
-    const index = new TextDecoder().decode(new TextEncoder().encode(pick.id).slice(0, 90)).replace(/\uFFFD/g, "");
+    // Cloudflare works out the country from the connection. The IP address itself isn't kept.
+    const country = (request as { cf?: { country?: string } }).cf?.country ?? "";
     env.PICKS.writeDataPoint({
-      indexes: [index],
-      blobs: [pick.title, pick.artist, pick.kind, pick.text, pick.id],
+      // Busy indexes get sampled, so this is the visit rather than the song: a hit song stays exact.
+      indexes: [pick.visit],
+      blobs: [pick.title, pick.artist, pick.kind, pick.text, pick.id, country, pick.visit],
       doubles: [pick.at],
     });
     return new Response(null, { status: 204 });

@@ -175,10 +175,12 @@ test("song pages", () => {
 });
 
 test("counting picks", async () => {
-  const pick = { token: "good", id: "dz874915642", title: "Took Her To The O", artist: "King Von", kind: "line", text: "Von, Von", at: 3.4 };
+  const visit = "0b0e7a52-5f0c-4c5e-9d5a-1f2e3d4c5b6a";
+  const pick = { token: "good", visit, id: "dz874915642", title: "Took Her To The O", artist: "King Von", kind: "line", text: "Von, Von", at: 3.4 };
   expect(readPick(JSON.stringify(pick))).toEqual({ ...pick, at: 3 });
   expect(readPick(JSON.stringify({ ...pick, title: "x".repeat(500) }))!.title).toHaveLength(120);
-  const wrong = [{ token: "" }, { token: undefined }, { token: "x".repeat(2049) }, { at: "3" }, { at: -1 }, { id: "?" }, { kind: "x" }];
+  expect(readPick(JSON.stringify({ ...pick, visit: undefined }))!.visit).toBe("");
+  const wrong = [{ visit: "me" }, { visit: 5 }, { token: "" }, { token: undefined }, { token: "x".repeat(2049) }, { at: "3" }, { at: -1 }, { id: "?" }, { kind: "x" }];
   for (const bad of ["", "null", "[]", "{", "x".repeat(5000), ...wrong.map((w) => JSON.stringify({ ...pick, ...w }))])
     expect(readPick(bad)).toBeNull();
 
@@ -209,7 +211,17 @@ test("counting picks", async () => {
   try {
     const send = (body: object, headers: Record<string, string> = {}) =>
       tracker
-        .fetch(new Request("https://x.test/pick", { method: "POST", body: JSON.stringify(body), headers: { origin: `https://${site}`, "cf-connecting-ip": "1.1.1.1", ...headers } }), env)
+        .fetch(
+          Object.assign(
+            new Request("https://x.test/pick", {
+              method: "POST",
+              body: JSON.stringify(body),
+              headers: { origin: `https://${site}`, "cf-connecting-ip": "1.1.1.1", ...headers },
+            }),
+            { cf: { country: "CA" } },
+          ),
+          env,
+        )
         .then((r) => r.status);
     expect(await send(pick, { origin: "https://elsewhere.test" })).toBe(403);
     expect(await send(pick, { "cf-connecting-ip": "9.9.9.9" })).toBe(429);
@@ -219,9 +231,10 @@ test("counting picks", async () => {
     expect(await send(pick)).toBe(403); // the same token again
     for (const token of ["fake", "elsewhere", "other", "down"]) expect(await send({ ...pick, token })).toBe(403);
     expect(points).toHaveLength(1);
-    expect(points[0]!.blobs).toEqual(["Took Her To The O", "King Von", "line", "Von, Von", "dz874915642"]);
+    expect(points[0]!.blobs).toEqual(["Took Her To The O", "King Von", "line", "Von, Von", "dz874915642", "CA", visit]);
+    expect(points[0]!.indexes).toEqual([visit]);
+    expect(JSON.stringify(points)).not.toContain("1.1.1.1");
     expect(await send({ ...pick, token: "second", id: `my:${"é".repeat(80)}` })).toBe(204);
-    expect(new TextEncoder().encode(points[1]!.indexes[0]!).length).toBeLessThanOrEqual(96);
   } finally {
     globalThis.fetch = realFetch;
   }
