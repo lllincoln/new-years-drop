@@ -310,4 +310,5 @@ ul { list-style: none; }
 .cover.blank svg { width: 42%; opacity: 0.5; }
 .own { width: 100%; }
 
-.privacy { display: block; width: fit-content; margin: 24px auto 0; padding: 8px 12px; font-size: 0.8125rem; opacity: 0.5; }
+footer { display: flex; justify-content: center; gap: 8px; margin-top: 24px; font-size: 0.8125rem; }
+footer a { padding: 8px 12px; opacity: 0.5; }

@@ -1,5 +1,6 @@
 /** Shows what people are picking: bun run picks */
-const table = "new_years_drop_picks";
+// Everything before this was testing.
+const table = "new_years_drop_picks WHERE timestamp > toDateTime('2026-12-30 16:18:30')";
 
 function query(sql: string): Record<string, string>[] {
   const run = Bun.spawnSync(["bunx", "cf", "analytics-engine", "sql", "query", "--body", `${sql} FORMAT JSON`]);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ownSong, searches, searchSongs, type Track } from "./api";
+import { code } from "./brand";
 import { Cover } from "./Cover";
 import { pathFor } from "./pages";
 import { songs } from "./songs";
@@ -92,7 +93,12 @@ export function Search({ term, active, onTerm, onPick }: Props) {
           </span>
         </button>
       )}
-      {!searching && <a className="privacy" href="/privacy">Privacy</a>}
+      {!searching && (
+        <footer>
+          <a href="/privacy">Privacy</a>
+          <a href={code} target="_blank" rel="noreferrer">Code</a>
+        </footer>
+      )}
     </main>
   );
 }

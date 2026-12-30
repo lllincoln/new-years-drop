@@ -17,7 +17,8 @@ bun run dev
 
 ## How it works
 
-Everything runs in the browser, with no server and nothing stored.
+The site is static files, and everything you see runs in the browser.
 
-- **Songs:** Apple's iTunes Search, with Deezer as a backup.
+- **Songs:** Deezer and Apple's iTunes Search together, since Apple leaves out explicit versions. If neither has a song, you can type its name and a time.
 - **Lyric timing:** [LRCLIB](https://lrclib.net). It's filled in by volunteers, so `src/lyrics.ts` compares files to avoid timings that belong to another version of the song.
+- **Counting picks:** `tracker/` is a separate small Cloudflare Worker that counts which songs and moments get picked, and nothing about who picked them. It checks each one with Turnstile and limits repeats. `bun run deploy:tracker` publishes it and `bun run picks` shows the totals.
